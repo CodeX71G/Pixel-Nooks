@@ -1,0 +1,474 @@
+import sys, re, os, shutil, io, contextlib
+sys.path.insert(0, '/home/claude/gen')
+with contextlib.redirect_stdout(io.StringIO()):
+    import gen_home as G
+from js_parts import GLOBE_JS, CONS_JS, BG_JS, PARTICLE_JS
+VER = '4.0.0'
+T = '/home/claude/v4/pixelnooks/'
+shutil.rmtree(T, ignore_errors=True)
+for d in ['assets/css', 'assets/js', 'assets/fonts', 'assets/img', 'templates', 'parts', 'inc']: os.makedirs(T + d)
+FS = '/home/claude/render/node_modules/@fontsource/'
+for pkg, ws in [('geist-sans', [400, 500, 600, 700]), ('geist-mono', [400, 500])]:
+    for w in ws: shutil.copy(f'{FS}{pkg}/files/{pkg}-latin-{w}-normal.woff2', T + 'assets/fonts/')
+shutil.copy('/home/claude/render/pn-mark.png', T + 'assets/img/pn-mark.png')
+shutil.copy('/home/claude/v4/core.php', T + 'inc/core.php')
+os.makedirs(T + 'js', exist_ok=True); shutil.copy('/home/claude/bk/th/themes/pixelnooks-updated_v3.5/js/admin.js', T + 'js/admin.js'); os.makedirs(T + 'assets', exist_ok=True); shutil.copy('/home/claude/bk/th/themes/pixelnooks-updated_v3.5/assets/nooks-logo.png', T + 'assets/nooks-logo.png')
+def W(p, c): open(T + p, 'w').write(c.strip() + '\n')
+
+E = lambda php: '<?php echo ' + php + '; ?>'
+def L(s):
+    s = s.replace('ref="{{ cvRef }}" ', '').replace('ref="{{ conRef }}" ', '').replace('ref="{{ bgRef }}" ', '').replace('ref="{{ ptRef }}" ', '')
+    for a, k in [('Main.dc.html#services', 'services'), ('Main.dc.html#plans', 'pricing'), ('Main.dc.html#team', 'about'), ('Main.dc.html#guides', 'blog'),
+                 ('"#plans"', None), ('"#guides"', None), ('Main.dc.html', 'home'), ('Contact.dc.html', 'contact')]:
+        if k is None:
+            kk = {'"#plans"': 'pricing', '"#guides"': 'blog'}[a]
+            s = s.replace('href=' + a, 'href="' + E("esc_url( pn_url( '" + kk + "' ) )") + '"')
+        else:
+            s = s.replace('href="' + a + '"', 'href="' + E("esc_url( pn_url( '" + k + "' ) )") + '"')
+    s = s.replace(G.LOGO, E("esc_url( pn_asset( 'img/pn-mark.png' ) )"))
+    assert '{{' not in s and '.dc.html' not in s, re.findall(r'.{40}(?:\{\{|\.dc\.html).{20}', s)[:3]
+    return s
+
+# ---------------- CSS ----------------
+ff = ''.join(f"@font-face{{font-family:'{fam}';font-weight:{w};font-display:swap;src:url(../fonts/{pkg}-latin-{w}-normal.woff2) format('woff2')}}\n"
+             for fam, pkg, ws in [('Geist', 'geist-sans', [400, 500, 600, 700]), ('Geist Mono', 'geist-mono', [400, 500])] for w in ws)
+EXTRA = r"""
+/* WordPress */
+.admin-bar .hd{top:32px}@media (max-width:782px){.admin-bar .hd{top:46px}}
+.screen-reader-text{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-9999px;top:8px;z-index:100;padding:10px 16px;border-radius:8px;background:#19aeb8;color:#021015}.skip:focus{left:16px}
+:focus-visible{outline:2px solid #5fe3cf;outline-offset:3px}
+.hd nav ul{display:flex;gap:30px;margin:0;padding:0;list-style:none}
+.hd nav .nl.now{color:#fff}
+.mnav{display:none;border-top:1px solid var(--line);padding:12px 20px 20px}.mnav.open{display:block}
+.mnav ul{margin:0;padding:0;list-style:none}.pn .mnav ul a{display:block;padding:12px 4px;color:#e8f1f4;font-size:17px;border-bottom:1px solid var(--line);background-image:none}
+.mnav a.b{display:flex;margin-top:16px;width:100%;color:#021015}
+@container (min-width:901px){.mnav{display:none!important}}
+/* announcement */
+.ann{overflow:hidden;border-bottom:1px solid var(--line);background:#051319;font-size:13.5px;color:#c9d6dc}
+.ann .in{max-width:1240px;margin:0 auto;padding:9px 40px;box-sizing:border-box;display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.ann.mq .in{display:flex;justify-content:flex-start;flex-wrap:nowrap;max-width:none;padding:9px 0;width:max-content;animation:mq 38s linear infinite}
+.ann.mq .in span{padding:0 48px}@keyframes mq{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.ann.mq .in{animation:none}}
+/* sub pages */
+.pgh{max-width:1240px;margin:0 auto;padding:80px 40px 0;box-sizing:border-box}
+.pgh .crumb{font-size:14px;color:#586d78}.pgh .crumb a{color:#8b9fa9}
+.pgh h1{margin:14px 0 0;max-width:900px;font:700 64px/1.02 Geist,Inter,sans-serif;letter-spacing:-.045em;color:#fff}
+.pgh p.lead{margin:22px 0 0;max-width:640px;color:#8b9fa9;font-size:19px}
+.svl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.svc{display:flex;flex-direction:column;gap:10px;padding:26px;border-radius:16px;border:1px solid var(--line);background:#06131b;color:#e8f1f4;transition:border-color .25s,background .25s}
+.svc:hover{border-color:rgba(95,227,207,.4);background:#071a23;color:#e8f1f4}
+.svc .st{font:600 19px Geist,Inter,sans-serif;color:#fff}.svc .sd{color:#8b9fa9;font-size:15px;flex:1}.svc .spr{font:500 13px 'Geist Mono',ui-monospace,monospace;color:#5fe3cf}
+.svc .st{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .3s}.svc:hover .st{background-size:100% 1px}
+.solo .pv{display:block}
+.kl{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kl li{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-radius:12px;border:1px solid var(--line);background:#06131b;color:#c9d6dc}
+.kl li i{flex:0 0 auto;margin-top:3px;color:#5fe3cf}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:st}
+.steps3 div{position:relative;padding:24px;border-radius:14px;border:1px solid var(--line);background:#06131b;color:#c9d6dc;counter-increment:st}
+.steps3 div::before{content:counter(st);display:inline-flex;width:28px;height:28px;margin-bottom:14px;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(95,227,207,.5);font:500 13px 'Geist Mono',ui-monospace,monospace;color:#9ff5e8}
+.ps{border-top:1px solid var(--line)}.ps a{display:flex;justify-content:space-between;gap:20px;padding:18px 6px;border-bottom:1px solid var(--line);color:#e8f1f4}
+.ps a span:last-child{font:500 14px 'Geist Mono',ui-monospace,monospace;color:#5fe3cf;white-space:nowrap}
+.pc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}.pc li{display:flex;gap:10px;align-items:flex-start;color:#e8f1f4;font-size:14.5px}.pc li i{color:#5fe3cf;margin-top:3px}
+/* contact */
+.inp{width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;border-radius:10px;border:1px solid #1d3542;background:#030b10;color:#eef4ff;font:400 15px Geist,Inter,sans-serif;transition:border-color .2s}.inp:focus{outline:none;border-color:#5fe3cf;box-shadow:0 0 0 3px rgba(95,227,207,.15)}
+.opt{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;border:1px solid #1d3542;cursor:pointer;font-size:15px;transition:border-color .2s,background .2s}.opt:has(input:checked){border-color:#19aeb8;background:#0a2a33}.opt input{accent-color:#19aeb8;margin:0}
+.in1{animation:in .4s ease both}.in2{animation:in .4s ease .9s both}.in3{animation:in .4s ease 1.6s both}@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.hp{position:absolute;left:-9999px}
+.ferr{margin:0 0 16px;padding:12px 14px;border-radius:10px;background:rgba(255,94,98,.1);border:1px solid rgba(255,94,98,.35);color:#ffb3b5;font-size:14.5px}
+.fok{margin:0 0 16px;padding:12px 14px;border-radius:10px;background:rgba(95,227,207,.08);border:1px solid rgba(95,227,207,.3);color:#9ff5e8;font-size:14.5px}
+/* footer */
+.fcols{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.4fr;gap:40px}
+.fcols h3{margin:0 0 14px;font:500 13px 'Geist Mono',ui-monospace,monospace;color:#586d78}
+.fcols ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}.fcols ul a{color:#8b9fa9;font-size:14.5px}.fcols ul a:hover{color:#fff}
+.sub{display:flex;gap:8px;margin-top:12px}.sub .inp{margin:0;min-height:42px}.sub .b{flex:0 0 auto;min-height:42px}
+/* posts */
+.wrap{max-width:1240px;margin:0 auto;padding:72px 40px 120px;box-sizing:border-box}
+.ptitle{margin:0;max-width:900px;font:700 56px/1.03 Geist,Inter,sans-serif;letter-spacing:-.045em;color:#fff}
+.plist{margin-top:48px;border-top:1px solid var(--line)}
+.pitem{display:flex;gap:28px;align-items:baseline;padding:26px 8px;border-bottom:1px solid var(--line);color:#e8f1f4}
+.pitem time{flex:0 0 110px;font:500 13.5px 'Geist Mono',ui-monospace,monospace;color:#586d78}
+.pitem h2{margin:0;font:500 21px/1.35 Geist,Inter,sans-serif;letter-spacing:-.01em}
+.pitem h2 span{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .3s}.pitem:hover h2 span{background-size:100% 1px}
+.pitem p{margin:8px 0 0;color:#8b9fa9;font-size:15.5px}
+.pitem:hover{color:#9ff5e8}
+.pager{display:flex;gap:10px;margin-top:40px}.pn .pager .page-numbers{display:inline-flex;min-width:40px;height:40px;padding:0 10px;box-sizing:border-box;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--line);color:#c9d6dc;background-image:none}.pager .current{border-color:#19aeb8;color:#9ff5e8}
+.rprog{position:fixed;left:0;top:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#19aeb8,#9ff5e8);z-index:60}
+@supports (animation-timeline:scroll()){.rprog{animation:progx linear both;animation-timeline:scroll(root)}@keyframes progx{to{transform:scaleX(1)}}}
+.art{max-width:760px;margin:0 auto}
+.meta{margin:18px 0 0;font:500 13.5px 'Geist Mono',ui-monospace,monospace;color:#586d78}
+.prose{margin-top:48px;color:#c9d6dc;font-size:18px;line-height:1.75}
+.prose h2{margin:56px 0 16px;font:700 32px/1.15 Geist,Inter,sans-serif;letter-spacing:-.03em;color:#fff}
+.prose h3{margin:40px 0 12px;font:600 23px/1.25 Geist,Inter,sans-serif;color:#fff}
+.prose p,.prose ul,.prose ol{margin:0 0 22px}.prose li{margin:6px 0}
+.pn .prose a{color:#5fe3cf;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(95,227,207,.4);background-image:none}
+.prose img{max-width:100%;height:auto;border-radius:12px}
+.prose blockquote{margin:28px 0;padding:4px 0 4px 22px;border-left:2px solid #19aeb8;color:#e8f1f4}
+.prose code{font:500 .88em 'Geist Mono',ui-monospace,monospace;padding:2px 6px;border-radius:6px;background:#0a1c24;color:#9ff5e8}
+.prose pre{overflow:auto;padding:18px 20px;border-radius:12px;background:#06141b;border:1px solid var(--line)}.prose pre code{padding:0;background:none}
+.prose table{width:100%;border-collapse:collapse;font-size:16px}.prose th,.prose td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+.toc{margin:40px 0 0;padding:20px 22px;border-radius:14px;border:1px solid var(--line);background:#06131b}
+.toc b{display:block;margin-bottom:10px;font:500 13px 'Geist Mono',ui-monospace,monospace;color:#586d78}
+.toc ol{margin:0;padding-left:20px;color:#8b9fa9}.toc li{margin:6px 0}.toc a{color:#c9d6dc}
+.endbox{margin-top:64px;padding:32px;border-radius:18px;border:1px solid var(--line);background:#051018;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+.endbox b{display:block;font:600 21px Geist,Inter,sans-serif;color:#fff}.endbox span{color:#8b9fa9}
+@container (max-width:900px){.pgh{padding:48px 20px 0}.pgh h1{font-size:40px}.svl,.kl,.steps3{grid-template-columns:1fr}.fcols{grid-template-columns:1fr 1fr;gap:28px}.wrap{padding:48px 20px 88px}.ptitle{font-size:38px}.pitem{flex-direction:column;gap:6px}.pitem time{flex:none}.prose{font-size:17px}.ann .in{padding:9px 20px}}
+"""
+W('assets/css/main.css', ff + G.CSS + EXTRA)
+W('style.css', f"""/*
+Theme Name: Pixel Nooks
+Theme URI: https://pixelnooks.com/
+Author: Pixel Nooks
+Description: Pixel Nooks 4: new dark security design with live globe, service console and blog, on top of the 3.5 back end (Dashboard pages for services, pricing, team, messages, subscribers, SEO and maintenance; same URLs).
+Version: {VER}
+Requires at least: 6.0
+Requires PHP: 7.4
+Text Domain: pixelnooks
+*/""")
+
+# ---------------- header / footer ----------------
+hd = G.header()
+hd = re.sub(r'<nav class="desk"[^>]*>.*?</nav>', '<nav class="desk" aria-label="Primary"><?php pn_menu(); ?></nav>', hd, flags=re.S)
+hd = hd.replace('<button class="mob" type="button" aria-label="Open menu"', '<button class="mob pn-mt" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="pn-mnav"')
+hd = hd.replace('</div></header>', '</div>\n<div class="mnav" id="pn-mnav"><?php pn_menu(); ?><ul><li><a href="Contact.dc.html">Contact</a></li></ul><a class="b b1" href="Contact.dc.html">Free check</a></div></header>')
+W('header.php', """<!doctype html>
+<html <?php language_attributes(); ?>>
+<head>
+<meta charset="<?php bloginfo( 'charset' ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+<a class="skip" href="#main">Skip to content</a>
+<div class="pn" style="width: 100%; background: #030b10; color: #e8f1f4; font: 400 16px/1.65 Geist, Inter, sans-serif; overflow-x: clip">
+<div class="bgw" aria-hidden="true"><canvas id="pn-bg"></canvas></div>
+<div class="ct">
+<?php pn_announcement(); ?>
+""" + L(hd) + '\n<main id="main">')
+FOOT = """</main>
+<footer style="border-top: 1px solid var(--line)"><div class="px" style="max-width: 1240px; margin: 0 auto; padding: 56px 40px 40px; box-sizing: border-box">
+<div class="fcols">
+<div><a class="lg" href="<?php echo esc_url( pn_url( 'home' ) ); ?>" style="display: inline-flex; align-items: center; gap: 10px; color: #fff; font: 600 17px Geist, Inter, sans-serif"><img src="<?php echo esc_url( pn_asset( 'img/pn-mark.png' ) ); ?>" alt="" width="24" height="24">Pixel Nooks</a>
+<p style="margin: 14px 0 0; max-width: 260px; color: #8b9fa9; font-size: 14.5px">Servers and WordPress sites looked after, fixed and explained in plain words.</p>
+<?php $pn_soc = function_exists( 'pixelnooks_get_social_links' ) ? pixelnooks_get_social_links() : array(); if ( $pn_soc ) : ?><p style="margin: 16px 0 0; display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px"><?php foreach ( $pn_soc as $k => $u ) : ?><a href="<?php echo esc_url( $u ); ?>" rel="noopener" target="_blank" style="color: #8b9fa9"><?php echo esc_html( ucfirst( $k ) ); ?></a><?php endforeach; ?></p><?php endif; ?></div>
+<div><h3>Services</h3><ul><?php foreach ( pn_services_ordered() as $pn_slug => $pn_s ) : ?><li><a href="<?php echo esc_url( pn_url( 'service', $pn_slug ) ); ?>"><?php echo esc_html( $pn_s['title'] ); ?></a></li><?php endforeach; ?></ul></div>
+<div><h3>Company</h3><ul><li><a href="<?php echo esc_url( pn_url( 'about' ) ); ?>">About</a></li><li><a href="<?php echo esc_url( pn_url( 'pricing' ) ); ?>">Pricing</a></li><li><a href="<?php echo esc_url( pn_url( 'blog' ) ); ?>">Blog</a></li><li><a href="<?php echo esc_url( pn_url( 'contact' ) ); ?>">Contact</a></li><li><a href="<?php echo esc_url( get_privacy_policy_url() ? get_privacy_policy_url() : home_url( '/privacy-policy/' ) ); ?>">Privacy</a></li></ul></div>
+<div><h3>The Monday guide</h3><p style="margin: 0; color: #8b9fa9; font-size: 14.5px">One short security guide a week, by email. No spam.</p>
+<?php if ( isset( $_GET['subscribed'] ) ) : // phpcs:ignore ?><p class="<?php echo 'success' === $_GET['subscribed'] ? 'fok' : 'ferr'; // phpcs:ignore ?>" style="margin: 12px 0 0" role="status"><?php echo 'success' === $_GET['subscribed'] ? 'You are subscribed. See you on Monday.' : 'That email did not work. Please check it and try again.'; // phpcs:ignore ?></p><?php endif; ?>
+<form class="sub" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="pixelnooks_subscribe_post"><input type="hidden" name="pixelnooks_nonce" value="<?php echo esc_attr( wp_create_nonce( 'pixelnooks_subscribe_form' ) ); ?>"><label class="screen-reader-text" for="pn-sub">Email</label><input class="inp" id="pn-sub" type="email" name="email" required placeholder="you@business.com" autocomplete="email"><button class="b b2" type="submit">Subscribe</button></form></div>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 13.5px; color: #586d78"><span>&copy; <?php echo esc_html( gmdate( 'Y' ) ); ?> Pixel Nooks</span><a href="mailto:support@pixelnooks.com" style="color: #8b9fa9">support@pixelnooks.com</a></div>
+</div></footer>
+</div>
+</div>
+<?php wp_footer(); ?>
+</body>
+</html>"""
+W('footer.php', FOOT)
+
+# ---------------- parts ----------------
+def part(name, html): W('parts/' + name + '.php', html)
+hero = G.hero.replace('FEEDSLOT', G.feed_static())
+qc = re.search(r'<a class="qc" href="#guides".*?</a>', hero, re.S).group(0)
+qc2 = qc.replace('href="#guides"', 'href="<?php echo esc_url( $pn_latest ? get_permalink( $pn_latest ) : pn_url( \'blog\' ) ); ?>"')
+qc2 = qc2.replace('New guide, 30 November', "<?php echo $pn_latest ? esc_html( 'New guide, ' . get_the_date( 'j F', $pn_latest ) ) : 'Guides'; ?>")
+qc2 = re.sub(r'(font-weight: 500">)How to secure your WordPress login page(<svg)', r"\1<?php echo $pn_latest ? esc_html( wp_trim_words( get_the_title( $pn_latest ), 8, '' ) ) : 'Read the blog'; ?>\2", qc2)
+assert qc2 != qc and 'How to secure' not in qc2
+hero = hero.replace(qc, qc2)
+part('hero', "<?php $pn_latest_q = get_posts( array( 'numberposts' => 1 ) ); $pn_latest = $pn_latest_q ? $pn_latest_q[0] : null; ?>\n" + L(hero))
+part('story', L(G.story))
+# services console, data driven labels
+lab0 = re.search(r'<label class="tab" for="s1">.*?</label>', G.labels, re.S).group(0)
+lab_php = """<?php $pn_i = 0; foreach ( pn_services_ordered() as $pn_slug => $pn_s ) : $pn_i++; ?><label class="tab" for="s<?php echo (int) $pn_i; ?>"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><span class="tt"><?php echo esc_html( $pn_s['title'] ); ?></span><?php if ( pn_price( $pn_s ) ) : ?><span class="tp2" style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; color: #586d78; white-space: nowrap">from <?php echo esc_html( pn_price( $pn_s ) ); ?>/mo</span><?php endif; ?></div><div class="td"><?php echo esc_html( $pn_s['summary'] ); ?> <a href="<?php echo esc_url( pn_url( 'service', $pn_slug ) ); ?>" style="white-space: nowrap">Details</a></div><span class="prog"><i></i></span></label><?php endforeach; ?>"""
+assert G.services.count(G.labels) == 1
+svc_sec = G.services.replace(G.labels, lab_php)
+part('services', L(svc_sec))
+part('access', L(G.access))
+# plans, data driven
+plans_php = """<section id="plans" class="px sv" style="max-width: 1240px; margin: 0 auto; padding: 140px 40px 0; box-sizing: border-box">
+<?php $pn_pr = pn_pricing(); $pn_max = 1; foreach ( $pn_pr['tiers'] as $pn_t ) { $pn_max = max( $pn_max, count( $pn_t['features'] ) ); } ?>
+<div style="margin-bottom: 44px">
+<?php if ( ! empty( $pn_plans_h1 ) ) : ?><h1 class="h2" style="margin: 0; font: 700 64px/1.02 Geist, Inter, sans-serif; letter-spacing: -0.045em; color: #fff">Pricing</h1><?php else : ?>""" + G.h2('Pricing') + """<?php endif; ?>
+<p style="margin: 14px 0 0; color: #8b9fa9; font-size: 17px"><?php echo esc_html( $pn_pr['page_subtitle'] ); ?></p>
+</div>
+<div class="cols" style="display: flex; gap: 18px; align-items: stretch">
+<?php foreach ( $pn_pr['tiers'] as $pn_k => $pn_t ) : $pn_hi = ! empty( $pn_t['highlight'] ); $pn_n = count( $pn_t['features'] ); ?>
+<div class="pc" style="flex: 1 1 0; min-width: 0<?php echo $pn_hi ? '; background: linear-gradient(180deg, #5fe3cf, rgba(25,174,184,.25))' : ''; ?>">
+<div style="height: 100%; box-sizing: border-box; padding: 30px; border-radius: 13px; background: <?php echo $pn_hi ? '#071b24' : '#06131b'; ?>; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font: 600 18px Geist, Inter, sans-serif; color: #fff"><?php echo esc_html( $pn_t['name'] ); ?></span><?php if ( $pn_hi ) : ?><span style="font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: rgba(95,227,207,.12); color: #9ff5e8">Recommended</span><?php endif; ?></div>
+<div><div style="display: flex; align-items: baseline; gap: 6px"><span style="font: 600 52px/1 Geist, Inter, sans-serif; letter-spacing: -0.04em; color: #fff"><?php echo esc_html( pn_money( $pn_t['price'] ) ); ?></span><span style="color: #8b9fa9"><?php echo esc_html( str_replace( '/mo', '/month', $pn_t['period'] ) ); ?></span></div><div style="margin-top: 8px; color: #8b9fa9; font-size: 14.5px"><?php echo esc_html( $pn_t['tagline'] ); ?></div></div>
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #8b9fa9"><span>What's included</span><span style="color: #e8f1f4"><?php echo (int) $pn_n; ?> items</span></div><div style="display: flex; gap: 4px"><?php for ( $pn_j = 0; $pn_j < $pn_max; $pn_j++ ) : ?><span class="<?php echo $pn_j < $pn_n ? 'seg' : ''; ?>" style="flex: 1; height: 4px; border-radius: 2px; background: <?php echo $pn_j < $pn_n ? '#5fe3cf; box-shadow: 0 0 8px rgba(95,227,207,.5)' : 'rgba(140,200,220,.1)'; ?>"></span><?php endfor; ?></div></div>
+<ul><?php foreach ( $pn_t['features'] as $pn_f ) : ?><li><i>""" + G.check + """</i><span><?php echo esc_html( $pn_f ); ?></span></li><?php endforeach; ?></ul>
+<a class="b <?php echo $pn_hi ? 'b1' : 'b2'; ?>" href="<?php echo esc_url( pn_url( 'contact' ) ); ?>" style="margin-top: auto"><?php echo esc_html( $pn_t['cta_text'] ); ?></a>
+</div></div>
+<?php endforeach; ?>
+</div>
+<div class="panel cols" style="display: flex; align-items: center; gap: 24px; margin-top: 18px; padding: 24px 28px">
+<div style="flex: 1 1 auto"><div style="color: #fff; font-weight: 500; font-size: 17px">Need a one-off fix instead?</div><div style="color: #8b9fa9; margin-top: 4px">We quote a fixed price first. If we can't fix the problem, you don't pay.</div></div>
+<a class="b b2" href="<?php echo esc_url( pn_url( 'contact' ) ); ?>" style="flex: 0 0 auto">Describe the problem</a>
+</div>
+</section>"""
+part('plans', plans_php)
+team0 = re.search(r'(<div style="flex: 1 1 560px; min-width: 0; border-top: 1px solid var\(--line\)">)(.*?)(</div>\n</div>\n</section>)', G.team, re.S)
+team_php = G.team.replace(team0.group(2), """<?php foreach ( pixelnooks_get_team() as $pn_m ) : ?><div class="row" style="display: flex; gap: 18px; align-items: center; padding: 18px 8px; border-bottom: 1px solid var(--line)"><span style="flex: 0 0 44px; height: 44px; border-radius: 50%; background: #0c2731; color: #9ff5e8; font-size: 14px; font-weight: 500; line-height: 44px; text-align: center"><?php echo esc_html( $pn_m['initials'] ?? '' ); ?></span><div style="flex: 1"><div style="color: #fff; font-weight: 500"><span class="tn"><?php echo esc_html( $pn_m['name'] ?? '' ); ?></span></div><div style="color: #8b9fa9; font-size: 14px"><?php echo esc_html( pn_role( $pn_m['role'] ?? '' ) ); ?></div></div><span style="font-size: 13.5px; color: #586d78"><?php echo esc_html( $pn_m['country'] ?? '' ); ?></span></div><?php endforeach; ?>""")
+part('team', L(team_php))
+gd = G.guides
+rows = re.search(r'<a class="row" href="#g".*</a>', gd, re.S).group(0)
+row1 = re.search(r'<a class="row" href="#g".*?</a>', rows, re.S).group(0)
+row_php = row1.replace('href="#g"', 'href="<?php the_permalink(); ?>"')
+row_php = re.sub(r'(color: #586d78">)[^<]*(</span>)', r"\1<?php echo esc_html( get_the_date( 'j M' ) ); ?>\2", row_php, count=1)
+row_php = re.sub(r'(<span class="gt"[^>]*>)[^<]*(</span>)', r'\1<?php the_title(); ?>\2', row_php)
+gd = gd.replace(rows, "<?php $pn_q = new WP_Query( array( 'posts_per_page' => 3, 'ignore_sticky_posts' => true, 'no_found_rows' => true ) ); while ( $pn_q->have_posts() ) : $pn_q->the_post(); ?>" + row_php + "<?php endwhile; wp_reset_postdata(); ?>")
+gd = gd.replace('48 published this year, written for business owners rather than engineers.', "<?php echo esc_html( pn_year_count() ); ?> published this year, written for business owners rather than engineers.")
+gd = gd.replace('>Read all guides</a>', '>Read the blog</a>')
+part('blog', L(gd))
+part('faq', L(G.faq))
+part('cta', L(G.cta))
+
+# ---------------- templates ----------------
+W('front-page.php', "<?php get_header(); foreach ( array( 'hero', 'story', 'services', 'access', 'plans', 'team', 'blog', 'faq', 'cta' ) as $pn_p ) { get_template_part( 'parts/' . $pn_p ); } get_footer();")
+W('templates/services.php', """<?php get_header(); ?>
+<section class="pgh"><div class="crumb"><a href="<?php echo esc_url( pn_url( 'home' ) ); ?>">Home</a> / Services</div><h1>Services</h1><p class="lead">Six things we look after for servers and WordPress sites. Take one on its own or put them together in a monthly plan.</p></section>
+<section class="px" style="max-width: 1240px; margin: 0 auto; padding: 56px 40px 0; box-sizing: border-box"><div class="svl">
+<?php foreach ( pn_services_ordered() as $pn_slug => $pn_s ) : ?><a class="svc" href="<?php echo esc_url( pn_url( 'service', $pn_slug ) ); ?>"><span class="st"><?php echo esc_html( $pn_s['title'] ); ?></span><span class="sd"><?php echo esc_html( $pn_s['summary'] ); ?></span><?php if ( pn_price( $pn_s ) ) : ?><span class="spr">from <?php echo esc_html( pn_price( $pn_s ) ); ?>/mo</span><?php endif; ?></a><?php endforeach; ?>
+</div></section>
+<?php foreach ( array( 'services', 'access', 'cta' ) as $pn_p ) { get_template_part( 'parts/' . $pn_p ); } get_footer();""")
+W('templates/pricing.php', """<?php get_header(); $pn_plans_h1 = true; set_query_var( 'pn_plans_h1', true ); ?>
+<?php include locate_template( 'parts/plans.php' ); $pn_pr = pn_pricing(); if ( ! empty( $pn_pr['show_per_service'] ) ) : ?>
+<section class="px sv" style="max-width: 1240px; margin: 0 auto; padding: 120px 40px 0; box-sizing: border-box"><div class="cols" style="display: flex; gap: 80px">
+<div style="flex: 0 1 460px; min-width: 0"><h2 class="h2" style="margin: 0; font: 700 48px/1.04 Geist, Inter, sans-serif; letter-spacing: -0.045em; color: #fff"><?php echo esc_html( $pn_pr['per_service_title'] ); ?></h2><p style="margin: 20px 0 0; color: #8b9fa9; font-size: 17px"><?php echo esc_html( $pn_pr['per_service_subtitle'] ); ?></p></div>
+<div class="ps" style="flex: 1 1 560px; min-width: 0"><?php foreach ( pn_services_ordered() as $pn_slug => $pn_s ) : ?><a href="<?php echo esc_url( pn_url( 'service', $pn_slug ) ); ?>"><span><?php echo esc_html( $pn_s['title'] ); ?></span><span><?php echo pn_price( $pn_s ) ? esc_html( 'from ' . pn_price( $pn_s ) . '/mo' ) : 'ask for a quote'; ?></span></a><?php endforeach; ?></div>
+</div></section>
+<?php endif; foreach ( array( 'faq', 'cta' ) as $pn_p ) { get_template_part( 'parts/' . $pn_p ); } get_footer();""")
+W('templates/about.php', """<?php get_header(); ?>
+<section class="pgh"><div class="crumb"><a href="<?php echo esc_url( pn_url( 'home' ) ); ?>">Home</a> / About</div><h1>About Pixel Nooks</h1><p class="lead">We look after servers and WordPress sites for businesses. We watch them, fix what breaks, and tell you plainly what we did.</p></section>
+<?php foreach ( array( 'story', 'team', 'access', 'cta' ) as $pn_p ) { get_template_part( 'parts/' . $pn_p ); } get_footer();""")
+# single service
+panels = {'security-monitoring': G.p1, 'malware-ddos-protection': G.p2, 'backup-recovery': G.p3, 'server-management': G.p4, 'hosting-support': G.p5, 'server-optimization': G.p6}
+pan_php = '<?php switch ( $pn_slug ) : ' + ' '.join(f"case '{k}' : ?>{v}<?php break; " for k, v in panels.items()) + 'endswitch; ?>'
+W('templates/service.php', """<?php
+$pn_slug = get_query_var( 'pixelnooks_service' ); $pn_all = pixelnooks_services(); $pn_s = $pn_all[ $pn_slug ];
+get_header(); ?>
+<section class="pgh"><div class="cols" style="display: flex; gap: 56px; align-items: center">
+<div style="flex: 1 1 480px; min-width: 0"><div class="crumb"><a href="<?php echo esc_url( pn_url( 'services' ) ); ?>">Services</a> / <?php echo esc_html( $pn_s['title'] ); ?></div>
+<h1><?php echo esc_html( $pn_s['title'] ); ?></h1><p class="lead"><?php echo esc_html( $pn_s['summary'] ); ?></p>
+<?php if ( pn_price( $pn_s ) ) : ?><p style="margin: 22px 0 0; color: #c9d6dc">From <span style="font: 600 30px Geist, Inter, sans-serif; color: #fff"><?php echo esc_html( pn_price( $pn_s ) ); ?></span> a month. No contract.</p><?php endif; ?>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px"><a class="b b1" href="<?php echo esc_url( pn_url( 'contact' ) ); ?>">Get a free first check</a><a class="b b2" href="<?php echo esc_url( pn_url( 'pricing' ) ); ?>">Compare plans</a></div></div>
+<div class="solo" style="flex: 1 1 520px; min-width: 0"><div class="panel" style="padding: 26px 28px; box-sizing: border-box">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; color: #586d78"><span>pixelnooks / your-site</span><span style="display: inline-flex; align-items: center; gap: 8px; color: #5fe3cf"><span class="dot"></span>running</span></div>
+""" + pan_php + """</div><p style="margin: 12px 0 0; text-align: center; color: #586d78; font-size: 13px">An example of this service at work.</p></div>
+</div></section>
+<section class="px sv" style="max-width: 1240px; margin: 0 auto; padding: 120px 40px 0; box-sizing: border-box"><div class="cols" style="display: flex; gap: 64px">
+<div style="flex: 1 1 0; min-width: 0"><h2 class="h2" style="margin: 0 0 24px; font: 700 36px/1.1 Geist, Inter, sans-serif; letter-spacing: -0.04em; color: #fff">What we do</h2><ul class="kl" style="grid-template-columns: 1fr"><?php foreach ( $pn_s['details'] as $pn_d ) : ?><li><i>""" + G.check + """</i><span><?php echo esc_html( $pn_d ); ?></span></li><?php endforeach; ?></ul></div>
+<div style="flex: 1 1 0; min-width: 0"><h2 class="h2" style="margin: 0 0 24px; font: 700 36px/1.1 Geist, Inter, sans-serif; letter-spacing: -0.04em; color: #fff">What you get</h2><ul class="kl" style="grid-template-columns: 1fr"><?php foreach ( $pn_s['outcomes'] as $pn_d ) : ?><li><i>""" + G.check + """</i><span><?php echo esc_html( $pn_d ); ?></span></li><?php endforeach; ?></ul></div>
+</div></section>
+<section class="px sv" style="max-width: 1240px; margin: 0 auto; padding: 120px 40px 0; box-sizing: border-box"><h2 class="h2" style="margin: 0 0 28px; font: 700 36px/1.1 Geist, Inter, sans-serif; letter-spacing: -0.04em; color: #fff">How it works</h2>
+<div class="steps3"><?php foreach ( $pn_s['process'] as $pn_d ) : ?><div><?php echo esc_html( $pn_d ); ?></div><?php endforeach; ?></div></section>
+<?php foreach ( array( 'access', 'cta' ) as $pn_p ) { get_template_part( 'parts/' . $pn_p ); } get_footer();""")
+# contact
+C = open('/home/claude/demo/site/contact.html').read(); cb = C[C.index('<body'):]
+cmain = cb[cb.index('</header>') + 9:cb.index('<footer')]
+cmain = re.sub(r'<div id="pn-form">\s*<form([^>]*)>', lambda m: """<div id="pn-form"<?php echo $pn_ok ? ' hidden' : ''; ?>>
+<?php if ( $pn_err ) : ?><p class="ferr" role="alert">Please add your name and a valid email, then send again.</p><?php endif; ?>
+<form""" + m.group(1) + """ method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+<input type="hidden" name="action" value="pixelnooks_contact_form"><input type="hidden" name="pixelnooks_contact_nonce" value="<?php echo esc_attr( wp_create_nonce( 'pixelnooks_contact_form' ) ); ?>"><label class="hp" aria-hidden="true">Leave empty<input type="text" name="contact_hp" tabindex="-1" autocomplete="off"></label>""", cmain, count=1)
+for i_, v in enumerate(['A free first check', 'Something is broken now', 'A monthly plan']):
+    cmain = cmain.replace(f'<input type="radio" name="need"{" checked" if i_ == 0 else ""}>{v}', f'<input type="radio" name="contact_subject" value="{v}"{" checked" if i_ == 0 else ""}>{v}')
+cmain = cmain.replace('type="text" autocomplete="name">', 'type="text" name="contact_name" autocomplete="name" required>')
+cmain = cmain.replace('type="email" autocomplete="email">', 'type="email" name="contact_email" autocomplete="email" required>')
+cmain = cmain.replace('type="url" placeholder="yourbusiness.com">', 'type="text" name="contact_website" inputmode="url" placeholder="yourbusiness.com">')
+cmain = cmain.replace('<textarea class="inp" rows="5"', '<textarea class="inp" name="contact_message" rows="5"')
+cmain = cmain.replace('<button class="b b1" type="button" data-act="send">', '<button class="b b1" type="submit">')
+cmain = cmain.replace('<div id="pn-sent" hidden>', '<div id="pn-sent"<?php echo $pn_ok ? \'\' : \' hidden\'; ?>>')
+cmain = re.sub(r'<button class="b b2" type="button" data-act="reset"([^>]*)>(.*?)</button>', '<a class="b b2" href="<?php echo esc_url( pn_url( \'contact\' ) ); ?>"\\1>\\2</a>', cmain)
+cmain = cmain.replace('class="feed"', 'class="sfeed"')
+assert 'data-act' not in cmain and 'name="contact_email"' in cmain and 'name="contact_subject"' in cmain
+cmain = cmain.replace('index.html', 'Main.dc.html').replace('contact.html', 'Contact.dc.html').replace('pn-mark.png', G.LOGO)
+W('templates/contact.php', """<?php $pn_ok = isset( $_GET['contact'] ) && 'success' === $_GET['contact']; $pn_err = isset( $_GET['contact'] ) && 'error' === $_GET['contact']; // phpcs:ignore
+get_header(); ?>""" + L(cmain) + "<?php get_footer();")
+# blog list
+W('templates/blog.php', r"""<?php
+$pn_paged = max( 1, (int) get_query_var( 'paged' ) );
+$pn_q = new WP_Query( array( 'post_type' => 'post', 'post_status' => 'publish', 'paged' => $pn_paged, 'posts_per_page' => 12 ) );
+get_header(); ?>
+<div class="wrap">
+<h1 class="ptitle">Blog</h1>
+<p style="margin: 20px 0 0; max-width: 620px; color: #8b9fa9; font-size: 18px">Plain-language guides on keeping a business website safe, fast and online. A new one every Monday.</p>
+<div class="plist">
+<?php while ( $pn_q->have_posts() ) : $pn_q->the_post(); ?>
+<a class="pitem" href="<?php the_permalink(); ?>"><time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date( 'j M Y' ) ); ?></time><span><h2><span><?php the_title(); ?></span></h2><p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 26 ) ); ?></p></span></a>
+<?php endwhile; wp_reset_postdata(); ?>
+</div>
+<div class="pager"><?php echo paginate_links( array( 'base' => trailingslashit( pn_url( 'blog' ) ) . 'page/%#%/', 'format' => '', 'current' => $pn_paged, 'total' => $pn_q->max_num_pages, 'prev_text' => 'Newer', 'next_text' => 'Older' ) ); // phpcs:ignore ?></div>
+</div>
+<?php get_footer();""")
+W('index.php', r"""<?php
+get_header();
+if ( is_search() ) { $pn_h = 'Search: ' . get_search_query(); $pn_s = ''; }
+elseif ( is_home() ) { $pn_h = 'Blog'; $pn_s = ''; }
+else { $pn_h = wp_strip_all_tags( get_the_archive_title() ); $pn_s = wp_strip_all_tags( get_the_archive_description() ); }
+?>
+<div class="wrap">
+<h1 class="ptitle"><?php echo esc_html( $pn_h ); ?></h1>
+<?php if ( $pn_s ) : ?><p style="margin: 20px 0 0; max-width: 620px; color: #8b9fa9; font-size: 18px"><?php echo esc_html( $pn_s ); ?></p><?php endif; ?>
+<div class="plist">
+<?php if ( have_posts() ) : while ( have_posts() ) : the_post(); ?>
+<a class="pitem" href="<?php the_permalink(); ?>"><time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date( 'j M Y' ) ); ?></time><span><h2><span><?php the_title(); ?></span></h2><p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 26 ) ); ?></p></span></a>
+<?php endwhile; else : ?><p style="padding: 26px 8px; color: #8b9fa9">Nothing here yet.</p><?php endif; ?>
+</div>
+<div class="pager"><?php echo paginate_links( array( 'prev_text' => 'Newer', 'next_text' => 'Older' ) ); // phpcs:ignore ?></div>
+</div>
+<?php get_footer();""")
+W('single.php', r"""<?php
+get_header();
+while ( have_posts() ) : the_post();
+$pn_body = apply_filters( 'the_content', get_the_content() );
+$pn_toc = array();
+$pn_body = preg_replace_callback( '/<h2([^>]*)>(.*?)<\/h2>/is', function ( $m ) use ( &$pn_toc ) {
+	$t = wp_strip_all_tags( $m[2] ); $id = sanitize_title( $t ) . '-' . ( count( $pn_toc ) + 1 );
+	if ( preg_match( '/\sid=/', $m[1] ) ) { return $m[0]; }
+	$pn_toc[] = array( $id, $t ); return '<h2 id="' . esc_attr( $id ) . '"' . $m[1] . '>' . $m[2] . '</h2>';
+}, $pn_body );
+$pn_min = max( 1, (int) round( str_word_count( wp_strip_all_tags( $pn_body ) ) / 220 ) );
+?>
+<div class="rprog" aria-hidden="true"></div>
+<article class="wrap"><div class="art">
+<a href="<?php echo esc_url( pn_url( 'blog' ) ); ?>" style="font-size: 14.5px">Blog</a>
+<h1 class="ptitle" style="margin-top: 20px; font-size: 48px"><?php the_title(); ?></h1>
+<p class="meta"><time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date( 'j F Y' ) ); ?></time>, <?php echo esc_html( $pn_min ); ?> min read</p>
+<?php if ( has_post_thumbnail() ) : ?><div style="margin-top: 40px"><?php the_post_thumbnail( 'large', array( 'style' => 'width: 100%; height: auto; border-radius: 16px' ) ); ?></div><?php endif; ?>
+<?php if ( count( $pn_toc ) >= 3 ) : ?><nav class="toc" aria-label="In this guide"><b>In this guide</b><ol><?php foreach ( $pn_toc as $pn_t ) : ?><li><a href="#<?php echo esc_attr( $pn_t[0] ); ?>"><?php echo esc_html( $pn_t[1] ); ?></a></li><?php endforeach; ?></ol></nav><?php endif; ?>
+<div class="prose"><?php echo $pn_body; // phpcs:ignore ?></div>
+<div class="endbox"><div><b>Worried about your own site?</b><span>We check it from the outside for free and tell you what to fix first.</span></div><a class="b b1" href="<?php echo esc_url( pn_url( 'contact' ) ); ?>">Get a free first check</a></div>
+</div></article>
+<?php endwhile; get_footer();""")
+W('page.php', r"""<?php get_header(); while ( have_posts() ) : the_post(); ?>
+<article class="wrap"><div class="art"><h1 class="ptitle" style="font-size: 48px"><?php the_title(); ?></h1><div class="prose"><?php the_content(); ?></div></div></article>
+<?php endwhile; get_footer();""")
+W('404.php', r"""<?php get_header(); ?>
+<div class="wrap" style="min-height: 52vh"><p class="meta" style="margin: 0 0 16px">404</p><h1 class="ptitle">This page is not here</h1>
+<p style="margin: 20px 0 32px; max-width: 520px; color: #8b9fa9; font-size: 18px">It may have moved, or the link has a typo. The blog and the homepage are still where they should be.</p>
+<div style="display: flex; gap: 12px; flex-wrap: wrap"><a class="b b1" href="<?php echo esc_url( pn_url( 'home' ) ); ?>">Go to the homepage</a><a class="b b2" href="<?php echo esc_url( pn_url( 'blog' ) ); ?>">Read the blog</a></div></div>
+<?php get_footer();""")
+
+# ---------------- JS ----------------
+POOL = G.POOL_JS
+W('assets/js/bg.js', "(function () {\nfunction startBg(cv) {" + BG_JS + "}\nvar c = document.getElementById('pn-bg'); if (c) startBg(c);\n})();")
+W('assets/js/home.js', "(function () {\nfunction startGlobe(cv, onHit) {" + GLOBE_JS + "}\nfunction startConsole(root) {" + CONS_JS + "}\nfunction startParticles(cv) {" + PARTICLE_JS + "}\n" +
+  "var POOL = " + POOL + ", pi = 4, lf = 0;\n" +
+  r"""function pushFeed(kind) { var now = Date.now(); if (now - lf < 650) return; lf = now; for (var q = 1; q <= POOL.length; q++) { var c = (pi + q) % POOL.length; if (!kind || POOL[c].k === kind) { pi = c; break; } }
+  var box = document.getElementById('pn-feed'); if (!box || !box.firstElementChild) return; var first = box.firstElementChild, n = first.cloneNode(true), r = POOL[pi];
+  n.children[0].textContent = r.ip; n.children[1].textContent = r.what; n.children[2].textContent = r.st; n.children[2].style.color = r.st === 'blocked' ? '#ffb3b5' : '#f4b24a'; n.children[2].style.background = r.st === 'blocked' ? 'rgba(255,94,98,.12)' : 'rgba(244,178,74,.12)';
+  n.className = 'frow fa'; box.insertBefore(n, first); while (box.children.length > 5) box.removeChild(box.lastElementChild); }
+function go() { var g = document.getElementById('pn-globe'), c = document.getElementById('pn-console'), p = document.getElementById('pn-pt'); if (g) startGlobe(g, pushFeed); if (c) startConsole(c); if (p) startParticles(p); }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+})();""")
+W('assets/js/site.js', r"""(function () {
+var b = document.querySelector('.pn-mt'), m = document.getElementById('pn-mnav');
+if (b && m) b.addEventListener('click', function () { var o = m.classList.toggle('open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+})();""")
+# ---------------- inc/front.php + functions.php ----------------
+W('inc/front.php', r"""<?php
+/** Front end of the new design. */
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+define( 'PN_VER', '""" + VER + r"""' );
+
+function pn_asset( $p ) { return get_template_directory_uri() . '/assets/' . $p; }
+
+/** Site URLs. Same addresses as Pixel Nooks 3.5, so links and search rankings stay. */
+function pn_url( $k, $slug = '' ) {
+	switch ( $k ) {
+		case 'services': return home_url( '/services/' );
+		case 'service':  return home_url( '/services/' . $slug . '/' );
+		case 'pricing':  return home_url( '/pricing/' );
+		case 'about':    return home_url( '/about-us/' );
+		case 'blog':     return home_url( '/blog/' );
+		case 'contact':  return home_url( '/contact-us/' );
+	}
+	return home_url( '/' );
+}
+
+/** Services in the order the design shows them; data comes from Pixel Nooks > Services. */
+function pn_services_ordered() {
+	$all = function_exists( 'pixelnooks_services' ) ? pixelnooks_services() : array();
+	$out = array();
+	foreach ( array( 'security-monitoring', 'malware-ddos-protection', 'backup-recovery', 'server-management', 'hosting-support', 'server-optimization' ) as $k ) {
+		if ( isset( $all[ $k ] ) ) { $out[ $k ] = $all[ $k ]; }
+	}
+	return $out + $all;
+}
+function pn_price( $s ) { return ( ! empty( $s['price'] ) && empty( $s['price_hidden'] ) ) ? $s['price'] : ''; }
+function pn_money( $v ) { $sym = get_option( 'pixelnooks_currency_symbol', '$' ); return ( is_numeric( $v ) ? $sym : '' ) . $v; }
+function pn_pricing() { return function_exists( 'pixelnooks_get_pricing' ) ? pixelnooks_get_pricing() : array( 'tiers' => array(), 'page_subtitle' => '' ); }
+/** Team roles without "Junior". */
+function pn_role( $r ) { return trim( preg_replace( '/\bjunior\s+/i', '', (string) $r ) ); }
+function pn_year_count() {
+	$q = new WP_Query( array( 'year' => (int) gmdate( 'Y' ), 'posts_per_page' => 1, 'fields' => 'ids', 'post_status' => 'publish' ) );
+	return (int) $q->found_posts;
+}
+
+/** Main menu: the menu set in Appearance > Menus, or the default links. */
+function pn_menu() {
+	if ( has_nav_menu( 'primary' ) ) {
+		wp_nav_menu( array( 'theme_location' => 'primary', 'container' => false, 'depth' => 1 ) );
+		return;
+	}
+	$page = get_query_var( 'pixelnooks_page' );
+	$items = array(
+		array( 'Home', pn_url( 'home' ), is_front_page() ),
+		array( 'Services', pn_url( 'services' ), in_array( $page, array( 'services', 'service' ), true ) ),
+		array( 'Pricing', pn_url( 'pricing' ), 'pricing' === $page ),
+		array( 'About', pn_url( 'about' ), 'about' === $page ),
+		array( 'Blog', pn_url( 'blog' ), 'blog' === $page || is_singular( 'post' ) ),
+	);
+	echo '<ul>';
+	foreach ( $items as $i ) {
+		echo '<li><a class="nl' . ( $i[2] ? ' now' : '' ) . '" href="' . esc_url( $i[1] ) . '"' . ( $i[2] ? ' aria-current="page"' : '' ) . '>' . esc_html( $i[0] ) . '</a></li>';
+	}
+	echo '</ul>';
+}
+add_filter( 'nav_menu_link_attributes', function ( $a, $item, $args ) {
+	if ( isset( $args->theme_location ) && 'primary' === $args->theme_location ) { $a['class'] = 'nl'; }
+	return $a;
+}, 10, 3 );
+
+/** Announcement bar from Pixel Nooks > Social & Announcement (only when switched on). */
+function pn_announcement() {
+	if ( (int) get_option( 'pixelnooks_announcement_enabled', 0 ) !== 1 ) { return; }
+	$text = trim( (string) get_option( 'pixelnooks_announcement_text', '' ) );
+	if ( '' === $text ) { return; }
+	$link = get_option( 'pixelnooks_announcement_link', '' ); $lt = get_option( 'pixelnooks_announcement_link_text', '' );
+	$btn = '';
+	if ( $link && $lt ) { $href = ( strpos( $link, 'http' ) !== 0 ) ? home_url( '/' . ltrim( $link, '/' ) ) : $link; $btn = ' <a href="' . esc_url( $href ) . '">' . esc_html( $lt ) . '</a>'; }
+	$mq = 'marquee' === get_option( 'pixelnooks_announcement_fixed', 'scroll' );
+	$item = '<span>' . esc_html( $text ) . $btn . '</span>';
+	echo '<div class="ann' . ( $mq ? ' mq' : '' ) . '"><div class="in">' . ( $mq ? str_repeat( $item, 6 ) : $item ) . '</div></div>'; // phpcs:ignore
+}
+
+add_action( 'wp_enqueue_scripts', function () {
+	wp_enqueue_style( 'pn-main', pn_asset( 'css/main.css' ), array(), PN_VER );
+	wp_enqueue_script( 'pn-site', pn_asset( 'js/site.js' ), array(), PN_VER, true );
+	wp_enqueue_script( 'pn-bg', pn_asset( 'js/bg.js' ), array(), PN_VER, true );
+	$p = get_query_var( 'pixelnooks_page' );
+	if ( is_front_page() || in_array( $p, array( 'services', 'service', 'pricing', 'about' ), true ) ) {
+		wp_enqueue_script( 'pn-home', pn_asset( 'js/home.js' ), array(), PN_VER, true );
+	}
+} );
+add_filter( 'script_loader_tag', function ( $tag, $h ) { return in_array( $h, array( 'pn-site', 'pn-bg', 'pn-home' ), true ) ? str_replace( ' src', ' defer src', $tag ) : $tag; }, 10, 2 );
+add_action( 'wp_head', function () {
+	echo '<link rel="preload" href="' . esc_url( pn_asset( 'fonts/geist-sans-latin-700-normal.woff2' ) ) . '" as="font" type="font/woff2" crossorigin>' . "\n";
+	if ( ! has_site_icon() ) { echo '<link rel="icon" href="' . esc_url( pn_asset( 'img/pn-mark.png' ) ) . '">' . "\n"; }
+}, 2 );
+/** Titles for the routed pages. */
+add_filter( 'document_title_parts', function ( $t ) {
+	$p = get_query_var( 'pixelnooks_page' );
+	$names = array( 'services' => 'Services', 'pricing' => 'Pricing', 'about' => 'About', 'blog' => 'Blog', 'contact' => 'Contact' );
+	if ( 'service' === $p && function_exists( 'pixelnooks_services' ) ) { $all = pixelnooks_services(); $s = get_query_var( 'pixelnooks_service' ); if ( isset( $all[ $s ] ) ) { $t['title'] = $all[ $s ]['title']; } }
+	elseif ( isset( $names[ $p ] ) ) { $t['title'] = $names[ $p ]; }
+	if ( $p ) { $t['site'] = get_bloginfo( 'name' ); unset( $t['tagline'] ); }
+	return $t;
+} );
+""")
+W('functions.php', "<?php\n/** Pixel Nooks theme. */\nrequire_once get_template_directory() . '/inc/core.php';\nrequire_once get_template_directory() . '/inc/front.php';")
+print('built')
