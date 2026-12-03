@@ -13,6 +13,7 @@ Last updated: 2026-12-03
 - `security.php` — নতুন লগইন-সিকিউরিটি ফিচার (হুবহু কপি হয়ে `inc/security.php`-তে যায়)
 - `qrcodegen.js` — qrcodegen লাইব্রেরি (Project Nayuki, MIT), GitHub সোর্স (TypeScript) থেকে নিজে কম্পাইল করা, `assets/js/qrcodegen.js`-এ কপি হয়
 - `pn-2fa-qr.js` — ছোট wrapper, qrcodegen দিয়ে otpauth URI থেকে QR SVG বানিয়ে প্রোফাইল পেজে বসায়, `assets/js/pn-2fa-qr.js`-এ কপি হয়
+- `cron-fallback.php` — শিডিউল-পোস্ট সেফটি নেট (হুবহু কপি হয়ে `inc/cron-fallback.php`-তে যায়)
 - `build_v4.0.bak`, `build_v4.3.bak`, `build_v4.4.bak`, `build_v4.8.bak`, `build_v4.9.2.bak` — আগের ভার্সনের ব্যাকআপ, রেফারেন্স/রিভার্টের জন্য
 - `pixelnooks/` — জেনারেট হওয়া থিম (build_v4.py চালালে এখানেই আউটপুট হয়; এটা .gitignore-এ আছে, রিপোতে যায় না কারণ এটা সোর্স না, আউটপুট)
   - `functions.php` → `inc/core.php` + `inc/front.php` + `inc/security.php` require করে
@@ -39,8 +40,8 @@ Last updated: 2026-12-03
 ## পুরনো v3.5 সাইটের কনফার্মড ইস্যু (আগের ডায়াগনসিস, এখনো লাইভে ফিক্স করা হয়নি — ইউজারকে নিজে করতে হবে)
 - [bug] WP General Settings-এ timezone_string খালি, gmt_offset='0' → সাইট নিজেকে UTC মনে করে, Asia/Dhaka (UTC+6) না
 - [bug] wp-config.php-তে DISABLE_WP_CRON/ALTERNATE_WP_CRON সেট নেই, কোনো রিয়েল সার্ভার cron-ও নেই → শিডিউল পোস্ট মাঝে মাঝে পাবলিশ হয় না, কারণ পুরোপুরি ভিজিটর-নির্ভর pseudo wp-cron-এর উপর চলে
-- ফিক্স (ইউজারকে নিজের সার্ভারে করতে হবে): timezone Asia/Dhaka-তে বদলানো + wp-config.php-তে DISABLE_WP_CRON সেট + cPanel-এ রিয়েল cron job বসানো
-- [offer, এখনো বানানো হয়নি] থিমে একটা self-healing সেফটি নেট যোগ করা যায় — শিডিউল টাইম পেরিয়ে গেলেও পোস্ট আনপাবলিশড থাকলে অটো-পাবলিশ করবে, DISABLE_WP_CRON ফিক্সের বাড়তি নিরাপত্তা হিসেবে — এটা শুরু করার জন্য ইউজারের "Start" লাগবে
+- ফিক্স (ইউজারকে নিজের সার্ভারে করতে হবে): timezone Asia/Dhaka-তে বদলানো + wp-config.php-তে DISABLE_WP_CRON সেট + cPanel-এ রিয়েল cron job বসানো — **এটা এখনো করা হয়নি, লাইভ সার্ভারে ইউজারকেই করতে হবে, Claude-এর পক্ষে করা সম্ভব না (লাইভ অ্যাক্সেস নেই)**
+- **থিমে self-healing সেফটি নেট যোগ করা হয়েছে (২০২৬-১২-০৩)** — `inc/cron-fallback.php`: সাধারণ পেজ ভিজিটে সরাসরি (wp-cron-এর loopback HTTP রিকোয়েস্ট ছাড়াই) চেক করে কোনো পোস্ট শিডিউল টাইম পেরিয়ে এখনো "future" থাকলে সাথে সাথে পাবলিশ করে দেয় — এটা অনেক শেয়ার্ড হোস্টিং-এ loopback ব্লক থাকার সমস্যা এড়িয়ে যায়। রেট-লিমিটেড (৫ মিনিটে একবার চেক)। আলাদা kill-switch: `PN_CRON_FALLBACK_OFF`। লোকালি DISABLE_WP_CRON অন করে টেস্ট করা হয়েছে — overdue পোস্ট পাবলিশ হয়, future পোস্ট অক্ষত থাকে, kill-switch কাজ করে।
 - [bug, পুরনো v3.5 থিমে — v4-তে resolved] ডেস্কটপে ডুপ্লিকেট "Menu" টেক্সট — কারণ ছিল: `header.php`-এ mobile-drawer-only `.nav-drawer-header` (লেবেল "Menu") একই `<ul class="nav-links">`-এর ভেতরে বসানো, যেটা ডেস্কটপেও রেন্ডার হত; নতুন v4 থিমের `header.php` সম্পূর্ণ নতুনভাবে লেখা (শুধু একটা `pn_menu()` কল), এই স্ট্রাকচার নেই — কোড চেক করে কনফার্ম করা হয়েছে (২০২৬-১২-০৩)
 
 ## স্ট্যান্ডিং রুল (এই প্রজেক্টে)

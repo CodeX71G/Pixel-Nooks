@@ -28,13 +28,14 @@ Last updated: 2026-12-03
 - "pending kaj koro" বলায় pending লিস্টের যেগুলো Claude-এর কাজ ছিল তা করা হয়েছে:
   - **2FA QR কোড যোগ করা হয়েছে (done)** — setup পেজে এখন QR স্ক্যান অপশন আছে (manual key-ও আগের মতো আছে)। qrcodegen লাইব্রেরি (Project Nayuki, MIT লাইসেন্স) নিজে কম্পাইল করে `assets/js/qrcodegen.js` + ছোট wrapper `assets/js/pn-2fa-qr.js`-এ বসানো হয়েছে — সম্পূর্ণ ব্রাউজারে চলে, কোনো বাইরের সার্ভিসে কিছু পাঠায় না। পুরো ফ্লো টেস্ট করা হয়েছে: QR ডিকোড করে exact otpauth URI মিলেছে, এবং স্ক্যান করা secret থেকে standard authenticator (pyotp দিয়ে সিমুলেট) কোড দিয়ে 2FA enable + লগইন দুটোই কাজ করেছে।
   - **ডেস্কটপ ডুপ্লিকেট "Menu" বাগ চেক করা হয়েছে (resolved)** — নতুন v4 থিমের `header.php` পুরনো থিমের সেই স্ট্রাকচারের সাথে মিল নেই (শুধু একটা `pn_menu()` কল, কোনো ডুপ্লিকেট `.nav-drawer-header` নেই) — এই বাগ v4-তে নেই।
-- নিচের দুটো Claude নিজে থেকে করেনি, কারণ এগুলো নতুন সিদ্ধান্ত/ঝুঁকিপূর্ণ পরিবর্তন (standing rule: আগে আলোচনা, "Start" ছাড়া কাজ না):
-  - cron ফিক্স (timezone + DISABLE_WP_CRON + cPanel cron job) — এটা লাইভ সার্ভারে ইউজারকে নিজে করতে হবে
-  - থিমে self-healing শিডিউল-পোস্ট সেফটি নেট — আগে প্রস্তাব দেওয়া হয়েছিল, এখনো "Start" বলা হয়নি
 - local git commit + rebuild + "Pixel Nooks 4.9.3 theme.zip" (আপডেটেড) পাঠানো হয়েছে
 
+- "pending 2 ta kaj koro" বলায়:
+  - **থিমে self-healing শিডিউল-পোস্ট সেফটি নেট যোগ করা হয়েছে (done)** — নতুন `inc/cron-fallback.php`। সাধারণ পেজ ভিজিটে সরাসরি (wp-cron-এর loopback HTTP রিকোয়েস্ট ছাড়াই) চেক করে কোনো পোস্ট শিডিউল টাইম পেরিয়ে এখনো "future" থাকলে সাথে সাথে পাবলিশ করে দেয় — শেয়ার্ড হোস্টিং-এ loopback ব্লক থাকলেও কাজ করবে। রেট-লিমিটেড (৫ মিনিটে একবার চেক)। আলাদা kill-switch `PN_CRON_FALLBACK_OFF`। লোকালি DISABLE_WP_CRON চালু রেখে টেস্ট করা হয়েছে: overdue পোস্ট পাবলিশ হয়েছে, genuinely future পোস্ট অক্ষত থেকেছে, kill-switch অন/অফ দুটোই কাজ করেছে।
+  - **cron ফিক্স (timezone + DISABLE_WP_CRON + cPanel cron job) করা হয়নি** — এটা লাইভ সার্ভারের wp-config.php আর cPanel-এ করতে হয়, যেখানে Claude-এর অ্যাক্সেস নেই। এটা ইউজারকে নিজেই করতে হবে (আগের গাইড অনুযায়ী)।
+- local git commit + rebuild + "Pixel Nooks 4.9.3 theme.zip" (আরো আপডেটেড) পাঠানো হয়েছে
+
 ## Pending
-- cron ফিক্স করা (timezone + DISABLE_WP_CRON + cPanel cron job) — ইউজারকে নিজে করতে হবে, Claude-এর কাজ না
-- থিমে self-healing শিডিউল-পোস্ট সেফটি নেট (DISABLE_WP_CRON ফিক্সের বাড়তি নিরাপত্তা) — প্রস্তাব দেওয়া হয়েছে, এখনো "Start" বলা হয়নি, চাইলে বলবেন
-- ইউজারের test.pixelnooks.com টেস্ট ফিডব্যাক এখনো আসেনি (security feature নিয়ে)
-- GitHub push বাকি (এই সেশনের নতুন কমিট push করা হয়নি এখনো — পরের push-এ যাবে)
+- cron ফিক্স করা (timezone + DISABLE_WP_CRON + cPanel cron job) — **লাইভ সার্ভারে ইউজারকে নিজে করতে হবে**, Claude-এর অ্যাক্সেস নেই, তাই Claude এটা করতে পারবে না
+- ইউজারের test.pixelnooks.com টেস্ট ফিডব্যাক এখনো আসেনি (security feature + 2FA QR + cron fallback নিয়ে)
+- GitHub push বাকি (এই সেশনের সব নতুন কমিট push করা হয়নি এখনো — ইউজার বললে পরের push-এ যাবে)
