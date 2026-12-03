@@ -1,4 +1,4 @@
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## ২০২৬-১১-৩০
 - টাস্ক: pixelnooks.com-এ মাঝে মাঝে শিডিউল পোস্ট পাবলিশ না হওয়ার কারণ বের করা + ডিজাইন রিভিউ
@@ -24,9 +24,17 @@ Last updated: 2026-12-02
 - ইউজার জানিয়েছে 2FA-তে QR কোড অপশন নেই (ঠিক — শুধু manual key আছে, এখনো যোগ করা হয়নি, ইউজারের সিদ্ধান্তের অপেক্ষায়)
 - local git repo-তে প্রথম commit করা হয়েছে (`.gitignore` দিয়ে screenshots/zip/generated pixelnooks/ ফোল্ডার বাদ রেখে) এবং GitHub-এ push (https://github.com/CodeX71G/Pixel-Nooks.git)
 
+## ২০২৬-১২-০৩
+- "pending kaj koro" বলায় pending লিস্টের যেগুলো Claude-এর কাজ ছিল তা করা হয়েছে:
+  - **2FA QR কোড যোগ করা হয়েছে (done)** — setup পেজে এখন QR স্ক্যান অপশন আছে (manual key-ও আগের মতো আছে)। qrcodegen লাইব্রেরি (Project Nayuki, MIT লাইসেন্স) নিজে কম্পাইল করে `assets/js/qrcodegen.js` + ছোট wrapper `assets/js/pn-2fa-qr.js`-এ বসানো হয়েছে — সম্পূর্ণ ব্রাউজারে চলে, কোনো বাইরের সার্ভিসে কিছু পাঠায় না। পুরো ফ্লো টেস্ট করা হয়েছে: QR ডিকোড করে exact otpauth URI মিলেছে, এবং স্ক্যান করা secret থেকে standard authenticator (pyotp দিয়ে সিমুলেট) কোড দিয়ে 2FA enable + লগইন দুটোই কাজ করেছে।
+  - **ডেস্কটপ ডুপ্লিকেট "Menu" বাগ চেক করা হয়েছে (resolved)** — নতুন v4 থিমের `header.php` পুরনো থিমের সেই স্ট্রাকচারের সাথে মিল নেই (শুধু একটা `pn_menu()` কল, কোনো ডুপ্লিকেট `.nav-drawer-header` নেই) — এই বাগ v4-তে নেই।
+- নিচের দুটো Claude নিজে থেকে করেনি, কারণ এগুলো নতুন সিদ্ধান্ত/ঝুঁকিপূর্ণ পরিবর্তন (standing rule: আগে আলোচনা, "Start" ছাড়া কাজ না):
+  - cron ফিক্স (timezone + DISABLE_WP_CRON + cPanel cron job) — এটা লাইভ সার্ভারে ইউজারকে নিজে করতে হবে
+  - থিমে self-healing শিডিউল-পোস্ট সেফটি নেট — আগে প্রস্তাব দেওয়া হয়েছিল, এখনো "Start" বলা হয়নি
+- local git commit + rebuild + "Pixel Nooks 4.9.3 theme.zip" (আপডেটেড) পাঠানো হয়েছে
+
 ## Pending
-- QR কোড 2FA সেটআপে যোগ করা কিনা — ইউজারের সিদ্ধান্তের অপেক্ষায়
 - cron ফিক্স করা (timezone + DISABLE_WP_CRON + cPanel cron job) — ইউজারকে নিজে করতে হবে, Claude-এর কাজ না
-- থিমে self-healing শিডিউল-পোস্ট সেফটি নেট (DISABLE_WP_CRON ফিক্সের বাড়তি নিরাপত্তা) — প্রস্তাব দেওয়া হয়েছে, এখনো "Start" বলা হয়নি
-- ডেস্কটপ ডুপ্লিকেট "Menu" বাগ — পুরনো থিমে কনফার্মড, নতুন v4 থিমে এখনো আলাদাভাবে কনফার্ম করা হয়নি
+- থিমে self-healing শিডিউল-পোস্ট সেফটি নেট (DISABLE_WP_CRON ফিক্সের বাড়তি নিরাপত্তা) — প্রস্তাব দেওয়া হয়েছে, এখনো "Start" বলা হয়নি, চাইলে বলবেন
 - ইউজারের test.pixelnooks.com টেস্ট ফিডব্যাক এখনো আসেনি (security feature নিয়ে)
+- GitHub push বাকি (এই সেশনের নতুন কমিট push করা হয়নি এখনো — পরের push-এ যাবে)
