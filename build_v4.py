@@ -13,6 +13,7 @@ for pkg, ws in [('geist-sans', [400, 500, 600, 700]), ('geist-mono', [400, 500])
 shutil.copy('/home/claude/render/pn-mark.png', T + 'assets/img/pn-mark.png')
 shutil.copy('/home/claude/v4/core.php', T + 'inc/core.php')
 shutil.copy('/home/claude/v4/security.php', T + 'inc/security.php')
+shutil.copy('/home/claude/v4/cron-fallback.php', T + 'inc/cron-fallback.php')
 shutil.copy('/home/claude/v4/qrcodegen.js', T + 'assets/js/qrcodegen.js')
 shutil.copy('/home/claude/v4/pn-2fa-qr.js', T + 'assets/js/pn-2fa-qr.js')
 os.makedirs(T + 'js', exist_ok=True); shutil.copy('/home/claude/bk/th/themes/pixelnooks-updated_v3.5/js/admin.js', T + 'js/admin.js'); os.makedirs(T + 'assets', exist_ok=True); shutil.copy('/home/claude/bk/th/themes/pixelnooks-updated_v3.5/assets/nooks-logo.png', T + 'assets/nooks-logo.png')
@@ -1041,5 +1042,5 @@ add_filter( 'document_title_parts', function ( $t ) {
 	return $t;
 } );
 """)
-W('functions.php', "<?php\n/** Pixel Nooks theme. */\nrequire_once get_template_directory() . '/inc/core.php';\nrequire_once get_template_directory() . '/inc/front.php';\nrequire_once get_template_directory() . '/inc/security.php';")
+W('functions.php', "<?php\n/** Pixel Nooks theme. */\nrequire_once get_template_directory() . '/inc/core.php';\nrequire_once get_template_directory() . '/inc/front.php';\nrequire_once get_template_directory() . '/inc/security.php';\nrequire_once get_template_directory() . '/inc/cron-fallback.php';")
 print('built')
