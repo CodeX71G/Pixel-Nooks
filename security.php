@@ -303,6 +303,29 @@ function pn_sec_totp_verify( $secret_b32, $code, $window = 1 ) {
 // 2FA: EACH USER TURNS IT ON FOR THEMSELVES, FROM THEIR OWN PROFILE PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
+add_action( 'admin_enqueue_scripts', 'pn_sec_2fa_assets' );
+function pn_sec_2fa_assets( $hook ) {
+	if ( 'profile.php' !== $hook && 'user-edit.php' !== $hook ) {
+		return;
+	}
+	$dir = get_template_directory_uri() . '/assets/js/';
+	$ver = wp_get_theme()->get( 'Version' );
+	wp_enqueue_script( 'pn-sec-qrcodegen', $dir . 'qrcodegen.js', array(), $ver, true );
+	wp_enqueue_script( 'pn-sec-2fa-qr', $dir . 'pn-2fa-qr.js', array( 'pn-sec-qrcodegen' ), $ver, true );
+}
+
+/**
+ * otpauth:// URI for the authenticator app. Built and used only in the
+ * current user's own browser (via the QR code / manual key); never sent
+ * anywhere else.
+ */
+function pn_sec_2fa_otpauth_uri( $secret, $user ) {
+	$issuer = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	$issuer = $issuer ? $issuer : 'Pixel Nooks';
+	$label  = rawurlencode( $issuer . ':' . $user->user_login );
+	return 'otpauth://totp/' . $label . '?secret=' . $secret . '&issuer=' . rawurlencode( $issuer ) . '&digits=6&period=30';
+}
+
 add_action( 'show_user_profile', 'pn_sec_2fa_profile_fields' );
 add_action( 'edit_user_profile', 'pn_sec_2fa_profile_fields' );
 function pn_sec_2fa_profile_fields( $user ) {
@@ -339,7 +362,9 @@ function pn_sec_2fa_profile_fields( $user ) {
 			<tr>
 				<th><?php esc_html_e( 'Set up' ); ?></th>
 				<td>
-					<p><?php esc_html_e( 'Add this key in Google Authenticator, Authy, or a similar app (choose "enter a setup key" — no QR code needed):' ); ?></p>
+					<p><?php esc_html_e( 'Scan this with Google Authenticator, Authy, or a similar app:' ); ?></p>
+					<div id="pn-2fa-qr" data-uri="<?php echo esc_attr( pn_sec_2fa_otpauth_uri( $pending, $user ) ); ?>" style="width:220px;height:220px;background:#fff;border:1px solid #dcdcde;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#787c82;font-size:12px;">Loading…</div>
+					<p><?php esc_html_e( 'Can\'t scan? Choose "enter a setup key" in the app and type this instead:' ); ?></p>
 					<p><code style="font-size:16px;letter-spacing:2px;background:#f0f0f1;padding:8px 12px;display:inline-block;"><?php echo esc_html( chunk_split( $pending, 4, ' ' ) ); ?></code></p>
 					<p><?php esc_html_e( 'Then enter the 6-digit code it shows, to turn this on:' ); ?></p>
 					<input type="text" name="pn_sec_2fa_code" inputmode="numeric" pattern="[0-9]*" maxlength="6" style="width:120px;letter-spacing:4px;font-size:18px;" placeholder="000000" autocomplete="one-time-code">
